@@ -1,5 +1,9 @@
 """Write one fixed excuse line to entry.txt.
 
+The program always writes the same single line, exactly 105 bytes of
+UTF-8 with no trailing newline, no matter how it is invoked. It is
+deterministic and stdlib-only: no clock, no randomness, no network.
+
 The output path resolves in order: MAKEFUN_OUTPUT_DIR, OUTPUT_PATH,
 a command-line argument, then /output/entry.txt.
 """
@@ -11,15 +15,19 @@ ENTRY = "The printer saw the file name with 'FINAL' in it and decided it wasn't 
 
 
 def resolve_output_path():
-    makefun_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if makefun_dir:
-        return Path(makefun_dir) / "entry.txt"
-    output_path = os.environ.get("OUTPUT_PATH")
-    if output_path:
-        return Path(output_path)
     script_path = Path(sys.argv[0]).resolve()
+    makefun_dir = (os.environ.get("MAKEFUN_OUTPUT_DIR") or "").strip()
+    if makefun_dir:
+        target = Path(makefun_dir) / "entry.txt"
+        if target.resolve() != script_path:
+            return target
+    output_path = (os.environ.get("OUTPUT_PATH") or "").strip()
+    if output_path:
+        target = Path(output_path)
+        if target.resolve() != script_path:
+            return target
     for arg in sys.argv[1:3]:
-        if not arg:
+        if not arg or not arg.strip():
             continue
         candidate = Path(arg)
         if candidate.resolve() == script_path:
@@ -33,7 +41,9 @@ def resolve_output_path():
 def main():
     output = resolve_output_path()
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(ENTRY, encoding="utf-8")
+    # write_bytes keeps the output byte-exact: no newline is added and no
+    # newline translation can occur on any platform.
+    output.write_bytes(ENTRY.encode("utf-8"))
 
 
 if __name__ == "__main__":
